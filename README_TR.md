@@ -22,6 +22,21 @@
 
 ---
 
+## Uygulamadan görüntüler
+
+<table>
+  <tr>
+    <td align="center"><strong>Haber merkezi</strong><br /><img src="docs/assets/screenshots/newsroom-mobile.png" width="260" alt="Mobil haber merkezi ve haber listesi" /></td>
+    <td align="center"><strong>Haber paylaşımı</strong><br /><img src="docs/assets/screenshots/sharing-mobile.png" width="260" alt="Haber paylaşımı ve Spell girişi" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Platform seçimi</strong><br /><img src="docs/assets/screenshots/platforms-mobile.png" width="260" alt="Platform seçimi ve paylaşım kontrolleri" /></td>
+    <td align="center"><strong>Spell modu</strong><br /><img src="docs/assets/screenshots/spell-mobile.png" width="260" alt="Spell modu ve hazırlanmış kanal işlemleri" /></td>
+  </tr>
+</table>
+
+---
+
 ## Haber merkeziniz daha iyi bir iş akışını hak ediyor
 
 Bir haber bir kez yazılır; ancak etrafındaki işler çoğu zaman burada bitmez. Editör bağlantıyı alır, doğru fotoğrafı bulur, dikey bir görsel hazırlar, açıklamayı uyarlar, platformlar arasında geçiş yapar ve sonunda neyin gerçekten paylaşıldığını takip eder. Presspell bu adımları tek bir çalışma alanında bir araya getirir; gazeteci haberine odaklanırken sistem tekrarlanan hazırlık işlerini üstlenir.

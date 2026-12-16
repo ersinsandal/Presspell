@@ -22,6 +22,21 @@
 
 ---
 
+## App preview
+
+<table>
+  <tr>
+    <td align="center"><strong>Newsroom</strong><br /><img src="docs/assets/screenshots/newsroom-mobile.png" width="260" alt="Mobile newsroom and article list" /></td>
+    <td align="center"><strong>Article sharing</strong><br /><img src="docs/assets/screenshots/sharing-mobile.png" width="260" alt="Article sharing and Spell entry" /></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>Platform selection</strong><br /><img src="docs/assets/screenshots/platforms-mobile.png" width="260" alt="Platform selection and sharing controls" /></td>
+    <td align="center"><strong>Spell mode</strong><br /><img src="docs/assets/screenshots/spell-mobile.png" width="260" alt="Spell mode and prepared channel actions" /></td>
+  </tr>
+</table>
+
+---
+
 ## A newsroom deserves a better workflow
 
 A story is written once, but the work around it rarely ends there. An editor collects the link, finds the right image, prepares a vertical visual, adapts the caption, switches between platforms and keeps track of what actually happened. Presspell brings those steps into one workspace so the journalist can focus on the story while the system handles the repeatable preparation.
