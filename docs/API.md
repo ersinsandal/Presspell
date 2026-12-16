@@ -1,0 +1,23 @@
+# API durumu
+
+Temel adres `/api/v1`; başarı `{data, meta?}`, hata `{error:{code,message,correlationId}}` biçimindedir. Cookie oturumuyla yazma isteklerinde `Origin`, yapılandırılmış uygulama origin'iyle eşleşmelidir. Mobil bearer erişimi için güvenilir HTTPS proxy gereklidir. Çalışma alanı ve rol sunucuda doğrulanır.
+
+Mevcut uçların başlıcaları: `/setup`, `/setup/status`, `/auth/login`, `/auth/logout`, `/me`, `/devices/pair-codes`, `/devices/pair`, `/devices/refresh`, `/devices`, `/workspaces/{w}/dashboard`, `/sources`, `/articles`, `/articles/import`, `/jobs`, `/inbox`, `/channels`, `/automation/pause`, `/automation/resume`, `/connections`, `/analytics`, `/audit` ve yetkili `/assets/{id}`. Kaynak keşif ve feed doğrulama kaynak alt yollarındadır; Story/X handoff işlemleri iş alt yollarındadır. API kodu ve doğrulama şemaları [route.ts](../apps/web/app/api/v1/[...path]/route.ts) içindedir.
+
+`POST /workspaces/{w}/sources/{s}/test` web yöneticisinden `{url, selectorProfile?}` alır ve kaynağa ait izinli bir haberin ayrıştırma önizlemesini döndürür. `PATCH /workspaces/{w}/sources/{s}/selectors` aynı URL üzerinde doğrulanan `selectorProfile` ve eşleşen `revision` ile kaynak ayarını kaydeder. `POST /workspaces/{w}/sources/{s}/poll` uygun RSS taramalarını öne alır ve kuyruğa alınan adres sayısını 202 ile döndürür.
+
+Manuel import en fazla 20 URL ve `Idempotency-Key` ister. `PREVIEW` önizleme kuyruğudur. `PREPARE` açıkça seçilen etkin kanallar için hazırlık ister. Fotoğraf veya hikâye seçiminde `imageRightsConfirmed: true`, Facebook bağlantı kartında `contentRightsConfirmed: true` gerekir. `APPLY_RULES` etkin kanallarda kayıtlı editoryal kuralları değerlendirir. `channels` boş olduğunda tüm açık kanallar değerlendirilir. Gerekli hak onayı olmayan işler incelemede kalır. `PATCH /workspaces/{w}/channels` Facebook için `postType` alanında `PHOTO` ve `LINK` kabul eder.
+
+`GET /workspaces/{w}/analytics/export` aynı tarih filtrelerini kullanarak iç verileri UTF-8 BOM ile CSV olarak indirir. Günlük kanal sayıları çalışma alanının saat dilimindedir. Medya hazırlama süresi ilk başarılı çıktıya kadar geçen zamanı, API işlem süresi başarılı denemenin başlangıç ve bitişi arasını ölçer. Her ortalama için örnek sayısı verilir. Hikâye ve X handoff yanıtındaki `url` paylaşım adresidir. İş ayrıntısındaki `urlSnapshot` kaynak adresidir. `TRAFFIC_UTM_ENABLED=false` UTM eklemeyi kapatır.
+
+`POST /workspaces/{w}/analytics/import` yöneticiden `{csv}` gövdesinde UTF-8, 128 KiB ve en fazla 500 veri satırı alır. Sütunlar `date,source,medium,content,sessions,users` ve isteğe bağlı `clicks` olmalıdır. GA4 İngilizce başlıklarının karşılıkları ve `source / medium` birleşik sütunu kabul edilir. Tarih `YYYY-MM-DD` veya `YYYYMMDD` olabilir. Aynı gün, kaynak, araç ve içerik yeni dosyada görüldüğünde sayı güncellenir. Rapor `GA4_CSV` kaynak bilgisiyle sunulur. `GET /audit/export` yöneticiye son 30 günün en yeni 2.500 kaydını indirir. İndirme işlemlerinin audit kaydı tutulur.
+
+`GET /workspaces/{w}/notifications` kullanıcıya kendi bildirimlerini verir. `cursor` ile sayfalanır. `POST /notifications/{id}/read` tek kaydı, `POST /notifications/read-all` alıcının bütün kayıtlarını okundu işaretler. İş durumu değişmez. `PATCH /jobs/{id}/draft` eşleşen `revision` ile metin veya `runAt` değiştirir, önceki onayı geçersiz kılar. En son 25 kayıt `/jobs/{id}/edits` ile görülebilir.
+
+`POST /workspaces/{w}/jobs/{j}/corrections`, yayımlanmış işi ve güncel kaynak sürümünü `revision` ve `articleVersionId` ile bağlar. `reason`, `confirmed: true` ve kanalın gerektirdiği hak onayıyla hazırlık isteği açar. `GET /workspaces/{w}/jobs/{j}/corrections/{requestId}` isteğin durumunu verir. `READY` yeni iş kaydının oluştuğunu gösterir. Medya hazırlanması ve editör onayı yeni işin durumuyla izlenir.
+
+`POST /me/workspace` yalnız web oturumunda doğrulanmış bir üyeliği etkin alan olarak seçer. Üye daveti, parola sıfırlama ve sahiplik aktarımı için çalışma alanı uçları ve süreler üye yönetimi belgesinde yer alır. [Üye yönetimi](MEMBER_MANAGEMENT.md)
+
+`PATCH /workspaces/{w}/channels` kanalın `maxDaily` üst sınırını ve çalışma alanının `quietHours` aralığını kaydeder. `GET`, `PATCH /workspaces/{w}/settings/caption-selector` rıza ve bütçe ayarlarını yönetir. `POST /settings/caption-selector/test` sentetik girdiyi kullanır. Ayar okuması API anahtarını içermez. [Metin seçimi](AI_FREE_ONLY.md)
+
+Bu belge OpenAPI yerine geçmez; şartnamedeki birçok endpoint ve tam sözleşme henüz uygulanmadı. İmzalı `/media/public/{id}` yalnız ilgili medya, imza ve süre ile GET/HEAD sunar; erişim URL'sini bir parola gibi koruyun.

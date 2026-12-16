@@ -1,0 +1,38 @@
+services:
+  capture-offline:
+    profiles: ["capture-offline"]
+    build:
+      context: ./infra/capture
+      dockerfile: Dockerfile
+    image: presspell-capture-offline:local
+    command: ["/opt/capture/worker.mjs"]
+    init: true
+    user: "1000:1000"
+    network_mode: none
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./infra/capture/seccomp-profile.json
+    pids_limit: 192
+    mem_limit: 1g
+    cpus: 1.5
+    shm_size: 64m
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m
+    environment:
+      XDG_CONFIG_HOME: /tmp
+      XDG_CACHE_HOME: /tmp
+    volumes:
+      - capture-jobs:/capture-jobs
+    restart: unless-stopped
+
+  worker:
+    environment:
+      PAGE_CAPTURE_ENABLED: ${PAGE_CAPTURE_ENABLED:-false}
+      CAPTURE_JOBS_ROOT: /capture-jobs
+    volumes:
+      - capture-jobs:/capture-jobs
+
+volumes:
+  capture-jobs:

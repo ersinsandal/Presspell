@@ -1,0 +1,89 @@
+name: presspell
+x-logging: &rotated-logs
+  driver: local
+  options:
+    max-size: 10m
+    max-file: '3'
+services:
+  db:
+    image: postgres:17.6-bookworm
+    logging: *rotated-logs
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: presspell
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: presspell
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U presspell -d presspell"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  migrate:
+    logging: *rotated-logs
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://presspell:${POSTGRES_PASSWORD}@db:5432/presspell
+    command: ["node", "packages/db/node_modules/prisma/build/index.js", "migrate", "deploy", "--schema", "packages/db/prisma/schema.prisma"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+  web:
+    logging: *rotated-logs
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://presspell:${POSTGRES_PASSWORD}@db:5432/presspell
+      NODE_ENV: production
+      MEDIA_ROOT: /app/data/media
+    command: ["node", "apps/web/node_modules/next/dist/bin/next", "start", "apps/web", "--hostname", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - media_data:/app/data/media
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(response => { if (!response.ok) process.exitCode = 1 }, () => { process.exitCode = 1 })"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  worker:
+    logging: *rotated-logs
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 3m
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://presspell:${POSTGRES_PASSWORD}@db:5432/presspell
+      NODE_ENV: production
+      MEDIA_ROOT: /app/data/media
+    command: ["node", "apps/worker/node_modules/tsx/dist/cli.mjs", "apps/worker/src/index.ts"]
+    volumes:
+      - media_data:/app/data/media
+    healthcheck:
+      test: ["CMD", "node", "-e", "const {updatedAt, startedAt, lastCycleAt} = JSON.parse(require('node:fs').readFileSync('/app/data/media/worker-health.json', 'utf8')); const now = Date.now(); const heartbeat = now - Date.parse(updatedAt); const cycle = now - Date.parse(lastCycleAt ?? startedAt); if (!(heartbeat >= -5000 && heartbeat < 90000 && cycle >= -5000 && cycle < 240000)) process.exitCode = 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+volumes:
+  postgres_data:
+  media_data:

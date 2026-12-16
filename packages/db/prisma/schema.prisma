@@ -1,0 +1,652 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+enum Channel {
+  INSTAGRAM_FEED
+  INSTAGRAM_STORY
+  FACEBOOK
+  X
+}
+enum ChannelMode {
+  OFF
+  AUTO
+  APPROVAL
+  ASSISTED
+  ASSISTED_LINK
+  AUTO_LINKLESS_API
+  APPROVAL_LINKLESS_API
+  MANUAL_ASSISTED
+}
+enum ArticleStatus {
+  NEW
+  PREPARING
+  REVIEW
+  READY
+  ARCHIVED
+  REMOVED
+}
+enum JobState {
+  NEW
+  PREPARING
+  REVIEW
+  APPROVAL
+  SCHEDULED
+  QUEUED
+  PUBLISHING
+  READY
+  OPENED
+  MANUAL_CONFIRMED
+  PUBLISHED
+  RETRY
+  PAUSED
+  SKIPPED
+  CANCELLED
+  FAILED
+  UNKNOWN
+}
+enum AliasType {
+  GUID
+  URL
+}
+enum AssetKind {
+  SOURCE
+  FEED_JPEG
+  STORY_PNG
+  STORY_MP4
+  THUMB
+  LOGO
+}
+enum AccountType {
+  FB_PAGE
+  IG_BUSINESS
+  IG_CREATOR
+}
+
+model Workspace {
+  id String @id @default(uuid()) @db.Uuid
+  slug String @unique
+  displayName String
+  timezone String @default("Europe/Istanbul")
+  locale String @default("tr-TR")
+  allowedArticleHosts String[]
+  allowedMediaHosts String[]
+  settingsVersion Int @default(1)
+  settings Json @default("{}")
+  masterPaused Boolean @default(true)
+  liveEnabled Boolean @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  memberships Membership[]
+  membershipTokens MembershipToken[]
+  devices Device[]
+  devicePairCodes DevicePairCode[]
+  oauthStates OAuthState[]
+  sources Source[]
+  feeds Feed[]
+  articles Article[]
+  aliases ArticleAlias[]
+  versions ArticleVersion[]
+  accounts SocialAccount[]
+  secrets Secret[]
+  channels ChannelConfig[]
+  rules AutomationRule[]
+  templates Template[]
+  assets MediaAsset[]
+  jobs PublishJob[]
+  notifications Notification[]
+  auditEvents AuditEvent[]
+  distributionEdits DistributionEdit[]
+  usageCounters UsageCounter[]
+  analyticsEvents AnalyticsEvent[]
+  outbox Outbox[]
+}
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  email String @unique
+  passwordHash String
+  displayName String
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  lastLoginAt DateTime? @db.Timestamptz(3)
+  memberships Membership[]
+  issuedMembershipTokens MembershipToken[] @relation("MembershipTokenIssuer")
+  targetedMembershipTokens MembershipToken[] @relation("MembershipTokenTarget")
+  sessions Session[]
+  devices Device[]
+  devicePairCodes DevicePairCode[]
+  oauthStates OAuthState[]
+  notifications Notification[]
+  distributionEdits DistributionEdit[]
+}
+model Membership {
+  workspaceId String @db.Uuid
+  userId String @db.Uuid
+  role Role
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@id([workspaceId, userId])
+}
+model MembershipToken {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  issuerId String @db.Uuid
+  targetUserId String? @db.Uuid
+  tokenHash String @unique
+  purpose String
+  email String
+  role Role?
+  expiresAt DateTime @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  issuer User @relation("MembershipTokenIssuer", fields: [issuerId], references: [id], onDelete: Restrict)
+  targetUser User? @relation("MembershipTokenTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+  @@index([workspaceId, purpose, expiresAt])
+}
+model Session {
+  id String @id @default(uuid()) @db.Uuid
+  tokenHash String @unique
+  userId String @db.Uuid
+  expiresAt DateTime @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@index([userId, expiresAt])
+}
+model Device {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  workspaceId String @db.Uuid
+  label String
+  refreshHash String @unique
+  refreshExpiresAt DateTime @default(dbgenerated("now() + interval '30 days'")) @db.Timestamptz(3)
+  platform String
+  lastSeenAt DateTime? @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  notificationSubscription Json?
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  accessTokens DeviceAccessToken[]
+  refreshHistory DeviceRefreshHistory[]
+  @@index([workspaceId, userId])
+}
+model DevicePairCode {
+  id String @id @default(uuid()) @db.Uuid
+  codeHash String @unique
+  userId String @db.Uuid
+  workspaceId String @db.Uuid
+  expiresAt DateTime @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  @@index([expiresAt])
+}
+model DeviceAccessToken {
+  id String @id @default(uuid()) @db.Uuid
+  deviceId String @db.Uuid
+  tokenHash String @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  @@index([deviceId, expiresAt])
+}
+model DeviceRefreshHistory {
+  tokenHash String @id
+  deviceId String @db.Uuid
+  rotatedAt DateTime @default(now()) @db.Timestamptz(3)
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  @@index([deviceId])
+}
+model Source {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  adapterType String @default("tebilisim")
+  siteBase String
+  name String
+  rssEnabled Boolean @default(false)
+  manualEnabled Boolean @default(true)
+  selectorProfile Json @default("{}")
+  intervalSeconds Int @default(60)
+  revision Int @default(1)
+  categoryMap Json @default("{}")
+  state String @default("ACTIVE")
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  feeds Feed[]
+  articles Article[]
+  aliases ArticleAlias[]
+  @@unique([id, workspaceId])
+  @@index([workspaceId, state])
+}
+model Feed {
+  id String @id @default(uuid()) @db.Uuid
+  sourceId String @db.Uuid
+  workspaceId String @db.Uuid
+  url String
+  active Boolean @default(false)
+  verifiedAt DateTime? @db.Timestamptz(3)
+  revision Int @default(1)
+  etag String?
+  lastModified String?
+  baselineAt DateTime? @db.Timestamptz(3)
+  lastPollAt DateTime? @db.Timestamptz(3)
+  lastSuccessAt DateTime? @db.Timestamptz(3)
+  nextPollAt DateTime? @db.Timestamptz(3)
+  failures Int @default(0)
+  lastErrorCode String?
+  lastErrorSummary String?
+  lastHttpStatus Int?
+  lastNewItemAt DateTime? @db.Timestamptz(3)
+  leaseOwner String?
+  leaseExpiresAt DateTime? @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  source Source @relation(fields: [sourceId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  entries FeedEntry[]
+  @@unique([sourceId, url])
+  @@unique([id, workspaceId])
+  @@index([active, nextPollAt])
+}
+model Article {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  sourceId String @db.Uuid
+  canonicalUrl String
+  canonicalUrlHash String
+  status ArticleStatus @default(NEW)
+  currentVersionId String? @db.Uuid
+  firstSeenAt DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+  publishedAt DateTime? @db.Timestamptz(3)
+  lastVerifiedAt DateTime? @db.Timestamptz(3)
+  discoveryMode String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  source Source @relation(fields: [sourceId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  aliases ArticleAlias[]
+  versions ArticleVersion[]
+  entries FeedEntry[]
+  jobs PublishJob[]
+  @@unique([workspaceId, canonicalUrlHash])
+  @@unique([id, workspaceId])
+  @@index([workspaceId, status, publishedAt])
+}
+model ArticleAlias {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  articleId String @db.Uuid
+  sourceId String @db.Uuid
+  aliasType AliasType
+  aliasHash String
+  value String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  source Source @relation(fields: [sourceId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  article Article @relation(fields: [articleId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  @@unique([sourceId, aliasType, aliasHash])
+  @@index([workspaceId, articleId])
+}
+model FeedEntry {
+  id String @id @default(uuid()) @db.Uuid
+  feedId String @db.Uuid
+  workspaceId String @db.Uuid
+  entryKey String
+  guidHash String?
+  urlHash String?
+  articleId String? @db.Uuid
+  discoveredAt DateTime @default(now()) @db.Timestamptz(3)
+  rawDate String?
+  observationHash String?
+  baselineFlag Boolean @default(false)
+  disposition String
+  feed Feed @relation(fields: [feedId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  article Article? @relation(fields: [articleId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  @@unique([feedId, entryKey])
+  @@index([workspaceId, articleId])
+}
+model ArticleVersion {
+  id String @id @default(uuid()) @db.Uuid
+  articleId String @db.Uuid
+  workspaceId String @db.Uuid
+  revision Int
+  title String
+  spot String?
+  bodyText String
+  bodySanitizedHtml String
+  category String?
+  author String?
+  credit String?
+  sourceName String?
+  leadImageUrl String?
+  imageCredit String?
+  metadata Json @default("{}")
+  contentHash String
+  extractedAt DateTime @default(now()) @db.Timestamptz(3)
+  modifiedAt DateTime? @db.Timestamptz(3)
+  qualityStatus String
+  qualityReasons String[]
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  article Article @relation(fields: [articleId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  assets MediaAsset[]
+  jobs PublishJob[]
+  @@unique([articleId, revision])
+  @@unique([articleId, contentHash])
+  @@unique([id, workspaceId])
+}
+model SocialAccount {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  provider String @default("META")
+  externalId String
+  accountType AccountType
+  name String
+  encryptedTokenRef String? @db.Uuid
+  scopes String[]
+  tokenExpiresAt DateTime? @db.Timestamptz(3)
+  verifiedAt DateTime? @db.Timestamptz(3)
+  health String @default("UNVERIFIED")
+  apiVersion String?
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  channels ChannelConfig[]
+  @@unique([workspaceId, provider, externalId])
+  @@unique([id, workspaceId])
+}
+model Secret {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  kind String
+  cipherText Bytes
+  nonce Bytes
+  authTag Bytes
+  keyVersion Int
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  @@index([workspaceId, kind])
+}
+model ChannelConfig {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  channel Channel
+  mode ChannelMode
+  accountId String? @db.Uuid
+  delaySeconds Int @default(60)
+  textOptions Json @default("{}")
+  templateId String? @db.Uuid
+  maxDaily Int?
+  enabled Boolean @default(false)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  account SocialAccount? @relation(fields: [accountId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  @@unique([workspaceId, channel])
+}
+model AutomationRule {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  priority Int
+  enabled Boolean @default(true)
+  predicate Json
+  action Json
+  name String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  @@index([workspaceId, priority])
+}
+model Template {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  kind String
+  name String
+  activeVersionId String? @db.Uuid
+  archivedAt DateTime? @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  versions TemplateVersion[]
+  @@unique([id, workspaceId])
+}
+model TemplateVersion {
+  id String @id @default(uuid()) @db.Uuid
+  templateId String @db.Uuid
+  workspaceId String @db.Uuid
+  revision Int
+  settings Json
+  safeZones Json
+  renderVersion String
+  createdBy String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  template Template @relation(fields: [templateId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  assets MediaAsset[]
+  @@unique([templateId, revision])
+  @@unique([id, workspaceId])
+}
+model MediaAsset {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  articleVersionId String? @db.Uuid
+  templateVersionId String? @db.Uuid
+  kind AssetKind
+  storageKey String @unique
+  sha256 String
+  mime String
+  bytes BigInt
+  width Int?
+  height Int?
+  durationMs Int?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime? @db.Timestamptz(3)
+  renderFingerprint String?
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  articleVersion ArticleVersion? @relation(fields: [articleVersionId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  templateVersion TemplateVersion? @relation(fields: [templateVersionId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  jobs PublishJob[]
+  @@unique([workspaceId, renderFingerprint])
+  @@unique([id, workspaceId])
+}
+model PublishJob {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  articleId String @db.Uuid
+  articleVersionId String @db.Uuid
+  channel Channel
+  accountKey String @default("handoff")
+  generation Int @default(1)
+  modeSnapshot ChannelMode
+  policySnapshot Json
+  state JobState @default(NEW)
+  runAt DateTime @db.Timestamptz(3)
+  leaseOwner String?
+  leaseExpiresAt DateTime? @db.Timestamptz(3)
+  attemptCount Int @default(0)
+  idempotencyKey String @unique
+  captionSnapshot String
+  urlSnapshot String
+  assetId String? @db.Uuid
+  approvedBy String? @db.Uuid
+  approvedAt DateTime? @db.Timestamptz(3)
+  externalContainerId String?
+  externalPostId String?
+  externalPermalink String?
+  lastErrorCode String?
+  lastErrorSummary String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  revision Int @default(1)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  article Article @relation(fields: [articleId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  articleVersion ArticleVersion @relation(fields: [articleVersionId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  asset MediaAsset? @relation(fields: [assetId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  attempts PublishAttempt[]
+  approvals Approval[]
+  distributionEdits DistributionEdit[]
+  handoff Handoff?
+  notifications Notification[]
+  @@unique([workspaceId, articleId, channel, accountKey, generation])
+  @@unique([id, workspaceId])
+  @@index([workspaceId, state, runAt])
+}
+model PublishAttempt {
+  id String @id @default(uuid()) @db.Uuid
+  jobId String @db.Uuid
+  sequence Int
+  phase String
+  startedAt DateTime @default(now()) @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+  outcome String?
+  httpStatus Int?
+  providerCode String?
+  providerTraceId String?
+  redactedSummary String?
+  job PublishJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  @@unique([jobId, sequence])
+}
+model Approval {
+  id String @id @default(uuid()) @db.Uuid
+  jobId String @db.Uuid
+  articleVersionId String @db.Uuid
+  assetFingerprint String?
+  captionHash String
+  decision String
+  actorId String @db.Uuid
+  reason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  job PublishJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  @@index([jobId, createdAt])
+}
+model Handoff {
+  id String @id @default(uuid()) @db.Uuid
+  jobId String @unique @db.Uuid
+  instructionsVersion String
+  openedAt DateTime? @db.Timestamptz(3)
+  lastOpenedBy String? @db.Uuid
+  confirmationAt DateTime? @db.Timestamptz(3)
+  confirmationBy String? @db.Uuid
+  optionalExternalUrl String?
+  status String @default("READY")
+  job PublishJob @relation(fields: [jobId], references: [id], onDelete: Restrict)
+}
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  userId String @db.Uuid
+  jobId String? @db.Uuid
+  type String
+  dedupeKey String
+  title String
+  safeBody String
+  readAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  job PublishJob? @relation(fields: [jobId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  @@unique([userId, dedupeKey])
+  @@index([workspaceId, userId, readAt, createdAt])
+}
+model AuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  actorId String? @db.Uuid
+  actorType String
+  action String
+  entityType String
+  entityId String
+  safeDetails Json @default("{}")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  correlationId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  @@index([workspaceId, createdAt])
+}
+model UsageCounter {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  provider String
+  channel String
+  periodStart DateTime @db.Timestamptz(3)
+  units Int @default(0)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  @@unique([workspaceId, provider, channel, periodStart])
+}
+model AnalyticsEvent {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  articleId String? @db.Uuid
+  jobId String? @db.Uuid
+  type String
+  recordedAt DateTime @default(now()) @db.Timestamptz(3)
+  channel Channel?
+  metrics Json @default("{}")
+  provenance String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  @@index([workspaceId, recordedAt])
+}
+model Outbox {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  eventKey String @unique
+  topic String
+  entityId String
+  payload Json
+  availableAt DateTime @default(now()) @db.Timestamptz(3)
+  attempts Int @default(0)
+  leaseOwner String?
+  leaseExpiresAt DateTime? @db.Timestamptz(3)
+  processedAt DateTime? @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  @@index([processedAt, availableAt])
+}
+
+model IdempotencyRecord {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  userId String @db.Uuid
+  endpoint String
+  key String
+  payloadHash String
+  response Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  @@unique([workspaceId, userId, endpoint, key])
+  @@index([expiresAt])
+}
+model LoginAttempt {
+  id String @id @default(uuid()) @db.Uuid
+  keyHash String
+  attemptedAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([keyHash, attemptedAt])
+}
+
+model OAuthState {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  userId String @db.Uuid
+  stateHash String @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@index([expiresAt])
+}
+
+model DistributionEdit {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  jobId String @db.Uuid
+  actorId String @db.Uuid
+  revision Int
+  previousCaption String
+  newCaption String
+  previousRunAt DateTime @db.Timestamptz(3)
+  newRunAt DateTime @db.Timestamptz(3)
+  reason String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  job PublishJob @relation(fields: [jobId, workspaceId], references: [id, workspaceId], onDelete: Restrict)
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  @@unique([jobId, revision])
+  @@index([workspaceId, createdAt])
+}

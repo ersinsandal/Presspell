@@ -1,0 +1,25 @@
+import { expect, test } from '@playwright/test';
+const w = '00000000-0000-4000-8000-000000000001';
+const id = '00000000-0000-4000-8000-000000000002';
+test('tek işlem seçili kanalları topluca hazırlar, kapalı kanal diğerlerini engellemez', async ({ page }) => {
+  const requests: unknown[] = [];
+  await page.route('**/api/v1/me', r => r.fulfill({ json: { data: { workspaces: [{ id: w, role: 'EDITOR' }] } } }));
+  await page.route(`**/api/v1/workspaces/${w}/articles/${id}`, r => r.fulfill({ json: { data: { canonicalUrl: 'https://news.example/haber', currentVersionId: 'v', status: 'REVIEW', versions: [{ id: 'v', title: 'Haber başlığı', bodyText: 'Haber metni', qualityReasons: [] }], jobs: [] } } }));
+  await page.route(`**/api/v1/workspaces/${w}/sharing?*`, r => r.fulfill({ json: { data: { channels: [{ channel: 'X', enabled: true, mode: 'ASSISTED' }, { channel: 'INSTAGRAM_STORY', enabled: true, mode: 'ASSISTED_LINK' }], role: 'EDITOR', telegramEnabled: false, telegramStatus: null, whatsappChannelUrl: 'https://whatsapp.com/channel/testchannel', paused: true, live: false } } }));
+  await page.route(`**/api/v1/workspaces/${w}/articles/import`, r => { requests.push(r.request().postDataJSON()); return r.fulfill({ status: 202, json: { data: { queued: 1 } } }); });
+  await page.goto(`/articles/${id}`);
+  const submit = page.getByRole('button', { name: 'Seçili platformlarda paylaş' });
+  await expect(submit).toBeDisabled();
+  await page.getByLabel('Seçili platformlarda haber ve görselini paylaşma hakkımız var.').check();
+  await submit.click();
+  await expect(page.getByRole('status')).toContainText('Seçili platformlar için işlem başlatıldı');
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toEqual({ urls: ['https://news.example/haber'], action: 'APPLY_RULES', channels: ['INSTAGRAM_STORY', 'X'], imageRightsConfirmed: true, contentRightsConfirmed: true });
+  await expect(page.getByRole('status')).toContainText('Kurulum gerekenler');
+  await page.evaluate(() => { (window as unknown as { destination: string }).destination = ''; window.open = (url) => { (window as unknown as { destination: string }).destination = String(url); return null; }; });
+  await page.getByRole('button', { name: 'Kanalı aç' }).click();
+  expect(await page.evaluate(() => (window as unknown as { destination: string }).destination)).toBe('https://whatsapp.com/channel/testchannel');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'data/evidence/batch-sharing-mobile.png', fullPage: true });
+});

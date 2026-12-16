@@ -1,0 +1,36 @@
+services:
+  web:
+    ports: !reset []
+    environment:
+      APP_BASE_URL: https://${PRESSPELL_HTTPS_HOST:?Set PRESSPELL_HTTPS_HOST}
+      ALLOW_INSECURE_LOCALHOST: 'false'
+      TRUST_PROXY: 'true'
+  worker:
+    environment:
+      APP_BASE_URL: https://${PRESSPELL_HTTPS_HOST:?Set PRESSPELL_HTTPS_HOST}
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: [https]
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      PRESSPELL_HTTPS_HOST: ${PRESSPELL_HTTPS_HOST:?Set PRESSPELL_HTTPS_HOST}
+    ports:
+      - '${PRESSPELL_BIND_IP:-127.0.0.1}:${PRESSPELL_HTTP_PORT:-80}:80'
+      - '${PRESSPELL_BIND_IP:-127.0.0.1}:${PRESSPELL_HTTPS_PORT:-443}:443'
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: '3'
+volumes:
+  caddy_data:
+  caddy_config:

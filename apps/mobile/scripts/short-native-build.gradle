@@ -1,0 +1,7 @@
+gradle.beforeProject { project ->
+  ['com.android.application', 'com.android.library'].each { pluginId ->
+    project.plugins.withId(pluginId) {
+      project.android.externalNativeBuild.cmake.buildStagingDirectory = new File(project.rootProject.projectDir, ".native/${project.name}")
+    }
+  }
+}

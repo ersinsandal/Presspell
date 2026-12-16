@@ -1,0 +1,31 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
+
+const fixture = vi.hoisted(() => ({ asset: null as null | Record<string, unknown> }));
+vi.mock('@presspell/db', () => ({ prisma: { mediaAsset: { findUnique: async () => fixture.asset } } }));
+import { GET, HEAD } from '../app/media/public/[id]/route';
+import { createPublicMediaUrl } from './media-signing';
+let directory = '';
+afterEach(() => { fixture.asset = null; vi.unstubAllEnvs(); });
+afterAll(async () => { if (directory) await rm(directory, { recursive: true, force: true }); });
+it('serves only a valid signed asset and honors GET, HEAD and ranges', async () => {
+  directory = await mkdtemp(join(tmpdir(), 'presspell-public-test-'));
+  vi.stubEnv('MEDIA_ROOT', directory); vi.stubEnv('MEDIA_SIGNING_KEY', 'ab'.repeat(32));
+  await mkdir(join(directory, 'workspace', 'feed'), { recursive: true });
+  const id='00000000-0000-4000-8000-000000000001'; const bytes=Buffer.from([0xff,0xd8,0xff,49,50,51,52,53,54,55]);
+  await writeFile(join(directory, 'workspace', 'feed', `${id}.jpg`), bytes);
+  const asset = { id, workspaceId:'workspace', storageKey:`workspace/feed/${id}.jpg`, sha256:createHash('sha256').update(bytes).digest('hex'), mime:'image/jpeg', bytes:10n, kind:'FEED_JPEG' };
+  fixture.asset = asset; const url = createPublicMediaUrl(asset, 'https://media.example.test/', Math.floor(Date.now() / 1000) + 600);
+  const context = { params: Promise.resolve({ id: asset.id }) };
+  const response = await GET(new Request(url, { headers: { range:'bytes=3-5' } }), context);
+  expect(response.status).toBe(206); expect(response.headers.get('content-range')).toBe('bytes 3-5/10'); expect(await response.text()).toBe('123');
+  const head = await HEAD(new Request(url, { method:'HEAD' }), context); expect(head.status).toBe(200); expect(head.headers.get('content-length')).toBe('10');
+  const invalid = new URL(url); invalid.searchParams.set('signature', '00'.repeat(32));
+  expect((await GET(new Request(invalid), context)).status).toBe(404);
+  expect((await GET(new Request(url, { headers:{ range:'bytes=20-' } }), context)).status).toBe(416);
+  await writeFile(join(directory, 'workspace', 'feed', `${id}.jpg`), Buffer.from([0xff,0xd8,0xff,65,65,65,65,65,65,65]));
+  expect((await GET(new Request(url), context)).status).toBe(404);
+});

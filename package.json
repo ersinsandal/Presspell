@@ -1,0 +1,25 @@
+{
+  "name": "presspell",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@12.14.0",
+  "engines": { "node": ">=22.0.0" },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @presspell/web --filter @presspell/worker dev",
+    "build": "pnpm -r --if-present build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "playwright test",
+    "db:migrate": "pnpm --filter @presspell/db db:migrate",
+    "db:generate": "pnpm --filter @presspell/db db:generate",
+    "mobile:android": "pnpm --filter @presspell/mobile android",
+    "mobile:apk": "pnpm --filter @presspell/mobile apk"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.55.1",
+    "typescript": "5.9.2",
+    "vitest": "3.2.4"
+  }
+}

@@ -1,0 +1,8 @@
+'use client';
+import { useEffect, useState } from 'react';
+export function WhatsappSettings({ workspaceId }: { workspaceId: string }) {
+  const [url, setUrl] = useState(''); const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
+  const path = `/api/v1/workspaces/${workspaceId}/sharing`;
+  useEffect(() => { void fetch(path).then(async r => { const b = await r.json(); if (!r.ok) throw new Error(b.error?.message); setUrl(b.data.whatsappChannelUrl); }).catch(() => setMessage('Kanal ayarı alınamadı.')); }, [path]);
+  return <section className="panel"><h2>WhatsApp haber kanalı</h2><p>Kanalınızda kanal bilgileri → bağlantıyı paylaş bölümündeki adresi ekleyin. Paylaşım düğmesi haber bağlantısını kopyalar ve bu kanalı açar; son gönderimi WhatsApp’ta yaparsınız.</p><form className="settings-fields" onSubmit={async e => { e.preventDefault(); setBusy(true); try { const r = await fetch(path, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ whatsappChannelUrl: url.trim() }) }); const b = await r.json(); if (!r.ok) throw new Error(b.error?.message); setMessage('Kanal adresi kaydedildi.'); } catch (e) { setMessage(e instanceof Error ? e.message : 'Kaydedilemedi.'); } finally { setBusy(false); } }}><label htmlFor="whatsapp-channel">WhatsApp kanal bağlantısı</label><input id="whatsapp-channel" type="url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://whatsapp.com/channel/…" style={{ width: '100%' }} /><button className="button primary" disabled={busy}>Kanalı kaydet</button></form>{message && <p role="status">{message}</p>}</section>;
+}

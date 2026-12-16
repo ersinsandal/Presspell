@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Presspell",
+    "slug": "presspell",
+    "scheme": "presspell",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.slifersoft.presspell",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.slifersoft.presspell",
+      "infoPlist": { "LSApplicationQueriesSchemes": ["instagram-stories"] }
+    },
+    "plugins": ["expo-secure-store"]
+  }
+}

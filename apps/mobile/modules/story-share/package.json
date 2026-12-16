@@ -1,0 +1,7 @@
+{
+  "name": "presspell-story-share",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "peerDependencies": { "expo": "*" }
+}
