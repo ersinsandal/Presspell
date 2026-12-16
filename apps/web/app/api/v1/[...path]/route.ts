@@ -787,7 +787,7 @@ async function route(req: NextRequest, parts: string[]) {
   if (method === 'GET' && endpoint === 'articles') {
     const cursor = req.nextUrl.searchParams.get('cursor');
     const limit = Math.min(Math.max(Math.trunc(Number(req.nextUrl.searchParams.get('limit'))) || 25, 1), 100);
-    const summary = { id: true, title: true, category: true, qualityStatus: true } as const;
+    const summary = { id: true, title: true, category: true, qualityStatus: true, leadImageUrl: true } as const;
     const items = await prisma.article.findMany({ where: { workspaceId: w }, include: { versions: { select: summary, orderBy: { revision: 'desc' }, take: 1 } }, orderBy: [{ firstSeenAt: 'desc' }, { id: 'desc' }], take: limit + 1, ...(cursor && z.string().uuid().safeParse(cursor).success ? { cursor: { id: cursor }, skip: 1 } : {}) });
     const page = items.slice(0, limit);
     const previousIds = page.flatMap(article => article.currentVersionId && article.currentVersionId !== article.versions[0]?.id ? [article.currentVersionId] : []);
@@ -798,6 +798,18 @@ async function route(req: NextRequest, parts: string[]) {
       return current?.articleId === article.id ? { ...article, versions: [current] } : article;
     });
     return json(data, 200, { nextCursor: items.length > limit ? page[page.length - 1]?.id : null });
+  }
+  if (method === 'GET' && parts[2] === 'articles' && parts[4] === 'thumbnail' && parts.length === 5 && z.string().uuid().safeParse(parts[3]).success) {
+    const article = await prisma.article.findFirst({ where: { id: parts[3]!, workspaceId: w }, select: { currentVersionId: true } });
+    const version = article?.currentVersionId ? await prisma.articleVersion.findFirst({ where: { id: article.currentVersionId, articleId: parts[3]!, workspaceId: w }, select: { leadImageUrl: true } }) : null;
+    if (!version?.leadImageUrl) return error(404, 'MEDIA_MISSING', 'Haber görseli bulunamadı.');
+    try {
+      const image = await safeFetch(version.leadImageUrl, { allowedHosts: [...workspace.allowedArticleHosts, ...workspace.allowedMediaHosts], maxBytes: 5 * 1024 * 1024, timeoutMs: 8000, headers: { accept: 'image/jpeg,image/png,image/webp' } });
+      const b = image.body;
+      const mime = b.length >= 12 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg' : b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'image/png' : b.length >= 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp' : null;
+      if (image.status !== 200 || !mime || String(image.headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() !== mime) throw new Error('INVALID_IMAGE');
+      return new Response(new Uint8Array(b), { headers: { 'Content-Type': mime, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+    } catch { return error(404, 'MEDIA_UNAVAILABLE', 'Haber görseli alınamadı.'); }
   }
   if (method === 'GET' && parts[2] === 'articles' && parts.length === 4 && z.string().uuid().safeParse(parts[3]).success) {
     const item = await prisma.article.findFirst({ where: { workspaceId: w, id: parts[3]! }, include: { versions: { orderBy: { revision: 'desc' } }, jobs: { orderBy: { createdAt: 'desc' } }, aliases: true } });

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-type Article = { id: string; canonicalUrl: string; status: string; firstSeenAt: string; versions: { title: string }[] };
+type Article = { id: string; canonicalUrl: string; status: string; firstSeenAt: string; versions: { title: string; id?: string; leadImageUrl?: string | null }[] };
 export function Newsroom() {
   const [workspace, setWorkspace] = useState('');
   const [name, setName] = useState('');
@@ -60,14 +60,14 @@ export function Newsroom() {
     catch (e) { setError(e instanceof Error ? e.message : 'Haberler alınamadı.'); } finally { setBusy(false); }
   }
   return <div className="newsroom">
-    <header className="news-header"><Link href="/dashboard" className="brand"><img className="brand-mark" src="/presspell-mark.png" alt="" />presspell</Link><span className="news-publication">{name}</span><nav aria-label="Ana menü"><Link href="/settings">Ayarlar ↗</Link></nav></header>
+    <header className="news-header"><Link href="/dashboard" className="brand"><img className="brand-mark" src="/presspell-mark.png" alt="" />presspell</Link><span className="news-publication">{name}</span><nav aria-label="Ana menü"><Link href="/settings">Ayarlar</Link></nav></header>
     <main className="news-main">
       <section className="news-intro"><p className="eyebrow">HABERİNİZ HAZIR. SIRA PAYLAŞMAKTA.</p><h1>Bir haber, tek tıkla, her yerde!</h1><p>Bağlantıyı yapıştırın. Haberi seçin. Paylaşın.</p></section>
       {error && <p role="alert" className="alert error">{error}</p>}
       {['OWNER', 'ADMIN', 'EDITOR'].includes(role) && <form id="haber-ekle" className="news-import" onSubmit={submit}><label htmlFor="news-url">Haber bağlantısı</label><div><input id="news-url" type="url" required value={url} onChange={e => setUrl(e.target.value)} placeholder="Haber bağlantısını buraya yapıştırın…" /><button className="button primary" disabled={busy || !workspace}>{busy ? 'Alınıyor…' : 'Haberi getir →'}</button></div><p>Haber sitenizde yayımlanmış bir bağlantı ekleyin.</p></form>}
       {notice && <p role="status" className="alert success">{notice}</p>}
-      <section className="news-list"><div className="news-list-heading"><h2>Haberleriniz</h2><Link className="rss-status" href="/sources">{rss === null ? 'Otomatik haber ayarları' : rss ? '● Otomatik haber alımı açık' : 'Otomatik haber alımını ayarla'} ↗</Link></div>
-        {loading ? <p role="status" className="empty">Haberler yükleniyor…</p> : articles.length ? articles.map(a => <Link className="news-item" key={a.id} href={`/articles/${a.id}`}><span className="news-item-icon" aria-hidden="true">▤</span><div><h3>{a.versions[0]?.title || 'Haber alınıyor…'}</h3><p>{new Date(a.firstSeenAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })} · {a.status === 'READY' ? 'Paylaşıma hazırlanabilir' : ['DETECTED', 'FETCHING'].includes(a.status) ? 'İşleniyor' : 'Haberi incele'}</p></div><span className="news-open">Aç <span aria-hidden="true">↗</span></span></Link>) : <div className="news-empty"><span aria-hidden="true">▤</span><h3>İlk haberinizi ekleyin</h3><p>Yukarıya bir bağlantı yapıştırın veya otomatik haber alımını ayarlayın.<br/>Haberleriniz burada toplanacak.</p></div>}
+      <section className="news-list"><div className="news-list-heading"><h2>Haberleriniz</h2><Link className="rss-status" href="/sources">{rss === null ? 'Otomatik haber ayarları' : rss ? '● Otomatik haber alımı açık' : 'Otomatik haber alımını ayarla'}</Link></div>
+        {loading ? <p role="status" className="empty">Haberler yükleniyor…</p> : articles.length ? articles.map(a => <Link className="news-item" key={a.id} href={`/articles/${a.id}`}><span className="news-thumbnail" aria-hidden="true">{a.versions[0]?.leadImageUrl && <img src={`/api/v1/workspaces/${encodeURIComponent(workspace)}/articles/${encodeURIComponent(a.id)}/thumbnail?v=${encodeURIComponent(a.versions[0].id || '')}`} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}</span><div><h3>{a.versions[0]?.title || 'Haber alınıyor…'}</h3><p>{new Date(a.firstSeenAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })} · {a.status === 'READY' ? 'Paylaşıma hazırlanabilir' : ['DETECTED', 'FETCHING'].includes(a.status) ? 'İşleniyor' : 'Haberi incele'}</p></div><span className="news-open">Haberi aç <span aria-hidden="true">→</span></span></Link>) : <div className="news-empty"><h3>İlk haberinizi ekleyin</h3><p>Yukarıya bir bağlantı yapıştırın veya otomatik haber alımını ayarlayın.<br/>Haberleriniz burada toplanacak.</p></div>}
         {cursor && <button className="button" disabled={busy} onClick={() => void more()}>Daha fazla haber</button>}
       </section><footer className="news-footer">Tek haber. Tüm platformlar.<Link href="/help">Yardım</Link></footer>
     </main>
