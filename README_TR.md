@@ -1,6 +1,12 @@
-# Presspell
+<div align="center">
+  <img src="apps/web/public/presspell-mark.png" width="88" align="middle" alt="Presspell logosu" />
+  <img src="docs/assets/presspell-wordmark.svg" width="225" align="middle" alt="presspell" />
+  <h3>Bir haber. Her yerde.</h3>
+  <p>Haber odaları için daha kolay bir iş akışı.</p>
+  <a href="README.md"><img src="docs/assets/button-en.svg" width="245" alt="Read the English documentation" /></a>
+</div>
 
-<a href="README.md"><kbd>Read the English documentation</kbd></a>
+---
 
 Presspell, haberleri farklı kaynaklardan alıp sosyal platformlarda dağıtım için hazırlayan, kendi sunucunuzda çalıştırabileceğiniz bir haber odası uygulamasıdır. Spell akışı kaynak yetkisini, içerik hazırlamayı, kanal kurallarını ve kalıcı yayın kuyruğunu bir araya getirir.
 

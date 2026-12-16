@@ -1,6 +1,12 @@
-# Presspell
+<div align="center">
+  <img src="apps/web/public/presspell-mark.png" width="88" align="middle" alt="Presspell logo" />
+  <img src="docs/assets/presspell-wordmark.svg" width="225" align="middle" alt="presspell" />
+  <h3>One story. Everywhere.</h3>
+  <p>A simpler workflow for modern newsrooms.</p>
+  <a href="README_TR.md"><img src="docs/assets/button-tr.svg" width="245" alt="Türkçe dokümantasyonu oku" /></a>
+</div>
 
-<a href="README_TR.md"><kbd>Türkçe dokümantasyonu oku</kbd></a>
+---
 
 Presspell is a self-hosted newsroom application for collecting articles and preparing distribution across social platforms. Its Spell workflow combines source authorization, content preparation, channel policies and a durable publishing queue.
 
