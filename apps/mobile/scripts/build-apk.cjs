@@ -20,6 +20,15 @@ const expoCli = require.resolve('expo/bin/cli');
 const prebuild = spawnSync(process.execPath, [expoCli, 'prebuild', '--platform', 'android', '--no-install'], { cwd: appDirectory, env: environment, stdio: 'inherit' });
 if (prebuild.error || prebuild.status !== 0) process.exit(prebuild.status || 1);
 const androidDirectory = join(appDirectory, 'android');
+// A debug keystore is machine-local and must not be committed. Create one for
+// fresh checkouts; this key is for testing, not public distribution.
+const debugKeystore = join(androidDirectory, 'app', 'debug.keystore');
+if (!existsSync(debugKeystore)) {
+  const keytool = executable('keytool');
+  if (!existsSync(keytool)) { console.error('JDK keytool is required to create the local debug keystore.'); process.exit(1); }
+  const key = spawnSync(keytool, ['-genkeypair', '-keystore', debugKeystore, '-storepass', 'android', '-keypass', 'android', '-alias', 'androiddebugkey', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=Android Debug,O=Android,C=US'], { stdio: 'inherit' });
+  if (key.error || key.status !== 0) process.exit(key.status || 1);
+}
 const gradleArgs = ['assembleRelease', '-PreactNativeArchitectures=arm64-v8a', '--init-script', '../scripts/short-native-build.gradle', '--no-daemon', '--max-workers=2'];
 const gradle = process.platform === 'win32'
   ? spawnSync('cmd.exe', ['/d', '/s', '/c', `gradlew.bat ${gradleArgs.join(' ')}`], { cwd: androidDirectory, env: environment, stdio: 'inherit' })
