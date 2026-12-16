@@ -43,7 +43,11 @@ test('Spell, webhook, Meta ve Gemini ayarları gerçek form isteklerine bağlan�
     if (r.request().method() === 'POST') { expect(r.request().postDataJSON()).toMatchObject({ apiKey: 'synthetic-gemini-key-123456', freeTierConfirmed: true }); geminiSaved = true; saves++; }
     return r.fulfill({ json: { data: { provider: geminiSaved ? 'gemini_free' : 'disabled', model: 'gemini-2.5-flash-lite', storedKeyConfigured: geminiSaved, configured: geminiSaved, source: geminiSaved ? 'workspace' : 'none' } } });
   });
+  await page.route(`**/api/v1/workspaces/${w}/sources`, r => r.fulfill({ json: { data: [{ name: 'Gazetenin Tam Adı', state: 'ACTIVE', rssEnabled: true, feeds: [{ active: true }] }] } }));
   await page.goto('/settings');
+  await expect(page.locator('.topbar-publication strong')).toHaveText('Gazetenin Tam Adı');
+  await expect(page.locator('.topbar-user')).toContainText('Test editörü');
+  await page.screenshot({ path: 'data/evidence/settings-desktop.png', fullPage: false });
   await page.getByRole('button', { name: 'Kalıcı izinleri ve Spell’i kaydet' }).click();
   await expect(page.getByText('Kalıcı kaynak izni ve Spell ayarları kaydedildi.')).toBeVisible();
   await page.getByText('CMS Webhook bağlantısı', { exact: true }).click();

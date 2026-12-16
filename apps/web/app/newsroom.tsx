@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { activePublicationName, type PublicationSource } from './publication-name';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Article = { id: string; canonicalUrl: string; status: string; firstSeenAt: string; versions: { title: string; id?: string; leadImageUrl?: string | null }[] };
@@ -42,7 +43,7 @@ export function Newsroom() {
     }
     void refresh();
     void call(`/workspaces/${workspace}/settings/spell`).then(({ data }) => { if (active) setSpellSources(data.enabled ? data.sources.filter((s: { id: string }) => data.sourceRights.includes(s.id)) : []); }).catch(() => {});
-    void call(`/workspaces/${workspace}/sources`).then(({ data }) => { if (active) setRss(data.some((s: { rssEnabled: boolean; feeds: { active: boolean }[] }) => s.rssEnabled && s.feeds.some(f => f.active))); }).catch(() => {});
+    void call(`/workspaces/${workspace}/sources`).then(({ data }: { data: PublicationSource[] }) => { if (active) { setRss(data.some(s => s.rssEnabled && s.feeds.some(f => f.active))); const publication = activePublicationName(data); if (publication) setName(publication); } }).catch(() => {});
     const timer = setInterval(() => { if (document.visibilityState === 'visible') void refresh(); }, 15000);
     return () => { active = false; clearInterval(timer); };
   }, [workspace]);
@@ -60,7 +61,7 @@ export function Newsroom() {
     catch (e) { setError(e instanceof Error ? e.message : 'Haberler alınamadı.'); } finally { setBusy(false); }
   }
   return <div className="newsroom">
-    <header className="news-header"><Link href="/dashboard" className="brand"><img className="brand-mark" src="/presspell-mark.png" alt="" />presspell</Link><span className="news-publication">{name}</span><nav aria-label="Ana menü"><Link href="/settings">Ayarlar</Link></nav></header>
+    <header className="news-header"><Link href="/dashboard" className="brand"><img className="brand-mark" src="/presspell-mark.png" alt="" />presspell</Link><span className="news-publication"><small>HABER MERKEZİ</small><strong>{name}</strong></span><nav aria-label="Ana menü"><Link href="/settings">Ayarlar</Link></nav></header>
     <main className="news-main">
       <section className="news-intro"><p className="eyebrow">HABERİNİZ HAZIR. SIRA PAYLAŞMAKTA.</p><h1>Bir haber, tek tıkla, her yerde!</h1><p>Bağlantıyı yapıştırın. Haberi seçin. Paylaşın.</p></section>
       {error && <p role="alert" className="alert error">{error}</p>}
@@ -69,7 +70,7 @@ export function Newsroom() {
       <section className="news-list"><div className="news-list-heading"><h2>Haberleriniz</h2><Link className="rss-status" href="/sources">{rss === null ? 'Otomatik haber ayarları' : rss ? '● Otomatik haber alımı açık' : 'Otomatik haber alımını ayarla'}</Link></div>
         {loading ? <p role="status" className="empty">Haberler yükleniyor…</p> : articles.length ? articles.map(a => <Link className="news-item" key={a.id} href={`/articles/${a.id}`}><span className="news-thumbnail" aria-hidden="true">{a.versions[0]?.leadImageUrl && <img src={`/api/v1/workspaces/${encodeURIComponent(workspace)}/articles/${encodeURIComponent(a.id)}/thumbnail?v=${encodeURIComponent(a.versions[0].id || '')}`} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}</span><div><h3>{a.versions[0]?.title || 'Haber alınıyor…'}</h3><p>{new Date(a.firstSeenAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })} · {a.status === 'READY' ? 'Paylaşıma hazırlanabilir' : ['DETECTED', 'FETCHING'].includes(a.status) ? 'İşleniyor' : 'Haberi incele'}</p></div><span className="news-open">Haberi aç <span aria-hidden="true">→</span></span></Link>) : <div className="news-empty"><h3>İlk haberinizi ekleyin</h3><p>Yukarıya bir bağlantı yapıştırın veya otomatik haber alımını ayarlayın.<br/>Haberleriniz burada toplanacak.</p></div>}
         {cursor && <button className="button" disabled={busy} onClick={() => void more()}>Daha fazla haber</button>}
-      </section><footer className="news-footer">Tek haber. Tüm platformlar.<Link href="/help">Yardım</Link></footer>
+      </section><footer className="news-footer"><div><strong>presspell</strong><span>Bir haber, tek tıkla, her yerde.</span></div><Link href="/help">Yardım merkezi <span aria-hidden="true">→</span></Link></footer>
     </main>
   </div>;
 }

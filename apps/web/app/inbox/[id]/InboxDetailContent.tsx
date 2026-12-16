@@ -31,7 +31,7 @@ function xIntent(input: string): string {
   if (url.protocol !== 'https:' || url.hostname !== 'x.com' || url.pathname !== '/intent/tweet' || url.username || url.password) throw new Error('X paylaşım bağlantısı geçersiz.');
   return url.href;
 }
-async function verifiedFile(media: Media): Promise<File> {
+export async function verifiedFile(media: Media): Promise<File> {
   const url = new URL(media.url, location.origin);
   if (url.origin !== location.origin || !/^[a-f0-9]{64}$/i.test(media.sha256) || !Number.isSafeInteger(media.size) || media.size < 1 || media.size > 50 * 1024 * 1024) throw new Error('Medya doğrulama bilgileri geçersiz.');
   const ext = media.mime === 'video/mp4' ? 'mp4' : media.mime === 'image/png' ? 'png' : media.mime === 'image/jpeg' ? 'jpg' : '';

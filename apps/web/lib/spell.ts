@@ -14,6 +14,7 @@ export async function spellPreview(workspaceId: string, articleId: string) {
   const jobs = all.filter(job => { if (channels.has(job.channel)) return false; channels.add(job.channel); return true; });
   const accounts = await prisma.socialAccount.findMany({ where: { workspaceId }, select: { id: true, name: true } });
   return {
+    canonicalUrl: article.canonicalUrl,
     title: article.versions.find(v => v.id === article.currentVersionId)?.title ?? 'Haber hazırlanıyor',
     articleVersionId: article.currentVersionId, removed: article.status === 'REMOVED', paused: workspace.masterPaused,
     live: workspace.liveEnabled && process.env.ALLOW_LIVE_PUBLISHING === 'true',

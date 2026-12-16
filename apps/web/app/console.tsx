@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { activePublicationName, type PublicationSource } from './publication-name';
 import { SpellSettings } from './spell-settings';
 import { MetaAppSettings } from './meta-app-settings';
 import { WhatsappSettings } from './whatsapp-settings';
@@ -33,6 +34,7 @@ async function api<T>(path: string, options: RequestInit = {}): Promise<Envelope
 
 export function Console({ section }: { section: string }) {
   const [me, setMe] = useState<Me | null>(null);
+  const [publication, setPublication] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<Dashboard | Article[] | Source[] | Job[] | null>(null);
@@ -51,6 +53,14 @@ export function Console({ section }: { section: string }) {
   const workspace = me?.workspaces[0];
   const canImport = workspace && ['OWNER', 'ADMIN', 'EDITOR'].includes(workspace.role);
   const needsImageRights = prepareStory || prepareFeed || (prepareFacebook && !facebookLink);
+
+  useEffect(() => {
+    if (!workspace?.id) return;
+    let active = true;
+    setPublication(null);
+    void api<PublicationSource[]>(`/workspaces/${encodeURIComponent(workspace.id)}/sources`).then(({ data }) => { if (active) setPublication(activePublicationName(data)); }).catch(() => {});
+    return () => { active = false; };
+  }, [workspace?.id]);
 
   useEffect(() => { api<Me>('/me').then(({ data }) => setMe(data)).catch(() => { window.location.href = '/login'; }); }, []);
   useEffect(() => {
@@ -104,8 +114,8 @@ export function Console({ section }: { section: string }) {
   }
   const titles: Record<string, string> = { dashboard: 'Ana sayfa', articles: 'Haberler', inbox: 'Paylaşım', queue: 'Kuyruk', sources: 'Kaynaklar', settings: 'Ayarlar' };
   return <div className="shell">
-    <aside className="sidebar"><Link className="brand" href="/dashboard"><img className="brand-mark" src="/presspell-mark.png" alt="" /><span>presspell<small>TEK HABER. TÜM PLATFORMLAR.</small></span></Link><div className="workspace-label">ÇALIŞMA ALANI</div><div className="workspace">{workspace?.displayName || 'Yükleniyor…'}<span>{workspace?.role || ''}</span></div><nav aria-label="Ana menü">{navigation.map(([href, label]) => <Link className={href === `/${section}` ? 'nav-link active' : 'nav-link'} href={href} key={href}>{label}</Link>)}</nav><div className="sidebar-foot"><span>Presspell</span><button className="link-button" onClick={logout}>Çıkış yap</button></div></aside>
-    <main className="main"><header className="topbar">{(me?.workspaces.length ?? 0) > 1 ? <select className="workspace-select" aria-label="Çalışma alanını değiştir" value={workspace?.id} disabled={busy} onChange={event => void switchWorkspace(event.target.value)}>{me?.workspaces.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}</select> : <span>{workspace?.displayName || 'Presspell'}</span>}<span className="muted">{me?.user.displayName}</span></header><div className="content"><div className="heading"><div><p className="eyebrow">HABER MERKEZİ</p><h1>{titles[section] || 'Sayfa bulunamadı'}</h1></div>{canImport && <Link className="button primary" href="/articles#haber-ekle">+ Haber ekle</Link>}</div>
+    <aside className="sidebar"><Link className="brand" href="/dashboard"><img className="brand-mark" src="/presspell-mark.png" alt="" /><span>presspell</span></Link><div className="sidebar-caption">ÇALIŞMA ALANI</div><div className="sidebar-publication"><span className="publication-indicator" aria-hidden="true" /><div><strong>{publication || workspace?.displayName || 'Yükleniyor…'}</strong><small>Haber merkezi</small></div></div><div className="sidebar-caption nav-caption">MENÜ</div><nav aria-label="Ana menü">{navigation.map(([href, label]) => <Link className={href === `/${section}` ? 'nav-link active' : 'nav-link'} href={href} key={href}><svg className="nav-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">{href === '/dashboard' ? <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 9h4v5H7zM14 9h3M14 12h3M7 17h10"/></> : <><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l1.4-1.1-1.4-2.4-1.7.6a7.3 7.3 0 0 0-2-1.2L15 5h-3l-.4 1.7a7 7 0 0 0-2 1.2l-1.7-.6-1.4 2.4 1.4 1.1a7 7 0 0 0 0 2.4l-1.4 1.1 1.4 2.4 1.7-.6a7 7 0 0 0 2 1.2L12 19h3l.4-1.7a7.3 7.3 0 0 0 2-1.2l1.7.6 1.4-2.4-1.4-1.1c.1-.4.1-.8.1-1.2z"/></>}</svg>{label}</Link>)}</nav><div className="sidebar-foot"><span>Bir haber. Her yerde.</span><button className="link-button" onClick={logout}>Çıkış yap</button></div></aside>
+    <main className="main"><header className="topbar">{(me?.workspaces.length ?? 0) > 1 ? <select className="workspace-select" aria-label="Çalışma alanını değiştir" value={workspace?.id} disabled={busy} onChange={event => void switchWorkspace(event.target.value)}>{me?.workspaces.map(item => <option key={item.id} value={item.id}>{item.displayName}</option>)}</select> : <div className="topbar-publication"><span>HABER MERKEZİ</span><strong>{publication || workspace?.displayName || 'Presspell'}</strong></div>}<div className="topbar-user"><span className="user-avatar" aria-hidden="true">{me?.user?.displayName?.trim().charAt(0).toLocaleUpperCase('tr-TR') || 'P'}</span><span>{me?.user?.displayName}</span></div></header><div className="content"><div className="heading"><div><p className="eyebrow">HABER MERKEZİ</p><h1>{titles[section] || 'Sayfa bulunamadı'}</h1></div>{canImport && <Link className="button primary" href="/articles#haber-ekle">+ Haber ekle</Link>}</div>
       {error && <div role="alert" className="alert error">{error}</div>}{notice && <div role="status" className="alert success">{notice}</div>}
       {section === 'articles' && canImport && <section id="haber-ekle" className="panel import">
         <div><h2>Haber bağlantısı ekle</h2><p>RSS izleme kapalıyken de yayımlanmış haber bağlantısını buradan ekleyebilirsiniz.</p></div>
@@ -141,7 +151,7 @@ export function Console({ section }: { section: string }) {
 ['/queue', 'İşlem geçmişi', 'Bekleyen veya tamamlanamayan işlemler.'],
 ['/analytics', 'İstatistikler', 'Paylaşım ve trafik raporları.'],
 ['/activity', 'Etkinlik kaydı', 'Ekip işlemleri ve değişiklikler.']
-].map(([href, title, description]) => <Link className="settings-tile" href={href!} key={href}><strong>{title} ↗</strong><span>{description}</span></Link>)}</div></>}
+].map(([href, title, description]) => <Link className="settings-tile" href={href!} key={href}><strong>{title}<span className="tile-arrow" aria-hidden="true">↗</span></strong><span>{description}</span></Link>)}</div></>}
       {section === 'settings' && workspace && ['OWNER','ADMIN'].includes(workspace.role) && <><SpellSettings workspaceId={workspace.id} /><MetaAppSettings workspaceId={workspace.id} /><WhatsappSettings workspaceId={workspace.id} /></>}
       {!loading && section === 'settings' && workspace && <details className="panel settings-disclosure"><summary>Telefon ve medya ayarları</summary><DeviceSettings workspace={workspace} report={setError} /><MediaHostSettings workspace={workspace} report={setError} /></details>}
       {section === 'settings' && workspace && <p><Link href="/help">Yardım ve sorun giderme</Link></p>}
@@ -151,7 +161,7 @@ export function Console({ section }: { section: string }) {
         <details className="panel settings-disclosure"><summary>Açıklama ve yapay zekâ</summary><CaptionSettings key={`captions-${workspace.id}`} workspaceId={workspace.id} /></details>
       </>}
       {!titles[section] && <p>Bu adres bulunamadı. <Link href="/dashboard">Ana sayfaya dön</Link></p>}
-    </div></main><nav className="mobile-nav" aria-label="Mobil menü">{navigation.filter(([href]) => ['/dashboard','/articles','/inbox','/settings'].includes(href)).map(([href,label]) => <Link key={href} className={href === `/${section}` ? 'selected' : ''} href={href}>{label}</Link>)}</nav>
+    <footer className="console-footer"><span><strong>presspell</strong> · Haber merkeziniz</span><Link href="/help">Yardım merkezi →</Link></footer></div></main><nav className="mobile-nav" aria-label="Mobil menü">{navigation.filter(([href]) => ['/dashboard','/articles','/inbox','/settings'].includes(href)).map(([href,label]) => <Link key={href} className={href === `/${section}` ? 'selected' : ''} href={href}>{label}</Link>)}</nav>
   </div>;
 }
 function DashboardView({ value }: { value: Dashboard }) {

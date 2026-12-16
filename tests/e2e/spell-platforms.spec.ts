@@ -1,0 +1,33 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+const w='00000000-0000-4000-8000-000000000001', article='00000000-0000-4000-8000-000000000002';
+const story='00000000-0000-4000-8000-000000000003', facebook='00000000-0000-4000-8000-000000000004';
+const bytes=readFileSync('apps/web/public/icon-192.png'), sha=createHash('sha256').update(bytes).digest('hex');
+test('Story, Meta, Telegram ve WhatsApp için doğrudan eylemler', async ({page,context}) => {
+ const calls:string[]=[];
+ await page.addInitScript(() => {
+  Object.defineProperty(navigator,'canShare',{value:()=>true});
+  Object.defineProperty(navigator,'share',{value:async ()=>{ (window as unknown as {shared:number}).shared=((window as unknown as {shared:number}).shared||0)+1; }});
+  Object.defineProperty(navigator,'clipboard',{value:{writeText:async (text:string)=>{ (window as unknown as {copied:string}).copied=text; }}});
+ });
+ await context.route('https://www.whatsapp.com/channel/ExampleChannel', r=>r.fulfill({status:200,body:'Synthetic'}));
+ await page.route('**/api/v1/me',r=>r.fulfill({json:{data:{workspaces:[{id:w,role:'EDITOR'}]}}}));
+ await page.route(`**/api/v1/workspaces/${w}/sharing?*`,r=>r.fulfill({json:{data:{telegramEnabled:true,telegramStatus:null,whatsappChannelUrl:'https://www.whatsapp.com/channel/ExampleChannel'}}}));
+ await page.route(`**/api/v1/workspaces/${w}/assets/media`,r=>r.fulfill({status:200,body:bytes,contentType:'image/png'}));
+ const media={url:`/api/v1/workspaces/${w}/assets/media`,mime:'image/png',sha256:sha,size:bytes.length};
+ const jobs=[{id:story,revision:1,snapshotHash:'a'.repeat(64),channel:'INSTAGRAM_STORY',state:'APPROVAL',caption:'Başlık',url:'https://news.example/a',account:'Hesap',automatic:false,approvable:true,media,error:null},{id:facebook,revision:1,snapshotHash:'b'.repeat(64),channel:'FACEBOOK',state:'REVIEW',caption:'Başlık',url:'https://news.example/a',account:'Hesap',automatic:true,approvable:true,media:null,error:null}];
+ await page.route(`**/api/v1/workspaces/${w}/jobs/${story}`,r=>r.fulfill({json:{data:{snapshotHash:jobs[0]!.snapshotHash,media}}}));
+ await page.route(`**/api/v1/workspaces/${w}/jobs/${story}/handoff/open`,r=>{calls.push('handoff'); return r.fulfill({json:{data:{url:'https://news.example/a',media}}});});
+ await page.route(`**/api/v1/workspaces/${w}/articles/import`,r=>{calls.push('telegram');expect(r.request().postDataJSON()).toEqual({urls:['https://news.example/a'],action:'PREPARE',channels:['TELEGRAM']});return r.fulfill({status:202,json:{data:{queued:1}}});});
+ await page.route(`**/api/v1/workspaces/${w}/articles/${article}/spell`,r=>{if(r.request().method()==='POST'){const j=r.request().postDataJSON().jobs[0];calls.push(`approve:${j.id}`);return r.fulfill({json:{data:{results:[{id:j.id,ok:true,state:j.id===story?'READY':'SCHEDULED'}]}}});}return r.fulfill({json:{data:{canonicalUrl:'https://news.example/a',title:'Test haberi',articleVersionId:'v',removed:false,paused:false,live:true,jobs}}});});
+ await page.goto(`/articles/${article}/spell`);
+ const share=page.getByRole('button',{name:'Hikâyeyi paylaş'});await expect(share).toBeEnabled();await share.click();
+ await expect.poll(()=>page.evaluate(()=>(window as unknown as {shared:number}).shared)).toBe(1);
+ expect(calls).toContain(`approve:${story}`);expect(calls).toContain('handoff');
+ expect(await page.evaluate(()=>(window as unknown as {copied:string}).copied)).toBe('https://news.example/a');
+ await page.getByRole('button',{name:'Paylaşımı başlat'}).click();expect(calls).toContain(`approve:${facebook}`);
+ await page.getByRole('button',{name:'Telegram kanalına gönder'}).click();expect(calls).toContain('telegram');
+ const popup=page.waitForEvent('popup');await page.getByRole('button',{name:'WhatsApp kanalını aç'}).click();const channel=await popup;await channel.waitForURL('https://www.whatsapp.com/channel/ExampleChannel');
+ expect(await page.evaluate(()=>(window as unknown as {copied:string}).copied)).toBe('https://news.example/a');
+});
